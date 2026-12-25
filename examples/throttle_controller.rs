@@ -14,8 +14,8 @@
 //!   cargo run --example throttle_controller [-- --gdsii output.gds]
 
 use guard2mask::{
-    CSP, TernaryWeight, solve_csp, generate_patterns, generate_gdsii,
-    write_gdsii_file, format_gdsii_summary, format_assignment,
+    format_assignment, format_gdsii_summary, generate_gdsii, generate_patterns, solve_csp,
+    write_gdsii_file, TernaryWeight, CSP,
 };
 
 fn main() {
@@ -34,37 +34,42 @@ fn main() {
 
     // Variable: throttle_position
     // Neg = idle, Zero = half, Pos = full
-    csp.add_variable("throttle_position", vec![
-        TernaryWeight::Neg,
-        TernaryWeight::Zero,
-        TernaryWeight::Pos,
-    ]);
+    csp.add_variable(
+        "throttle_position",
+        vec![TernaryWeight::Neg, TernaryWeight::Zero, TernaryWeight::Pos],
+    );
 
     // Variable: engine_rpm
     // Neg = low, Zero = cruise, Pos = high
-    csp.add_variable("engine_rpm", vec![
-        TernaryWeight::Neg,
-        TernaryWeight::Zero,
-        TernaryWeight::Pos,
-    ]);
+    csp.add_variable(
+        "engine_rpm",
+        vec![TernaryWeight::Neg, TernaryWeight::Zero, TernaryWeight::Pos],
+    );
 
     // Variable: rudder_angle
     // Neg = port, Zero = center, Pos = starboard
-    csp.add_variable("rudder_angle", vec![
-        TernaryWeight::Neg,
-        TernaryWeight::Zero,
-        TernaryWeight::Pos,
-    ]);
+    csp.add_variable(
+        "rudder_angle",
+        vec![TernaryWeight::Neg, TernaryWeight::Zero, TernaryWeight::Pos],
+    );
 
     // Constraint 1: Imply(throttle=Idle, engine_rpm=Low)
     // If throttle is idle (Neg), engine RPM must be low (Neg)
-    csp.add_imply("throttle_position", TernaryWeight::Neg,
-                  "engine_rpm", TernaryWeight::Neg);
+    csp.add_imply(
+        "throttle_position",
+        TernaryWeight::Neg,
+        "engine_rpm",
+        TernaryWeight::Neg,
+    );
 
     // Constraint 2: Forbid(throttle=Full, engine_rpm=Low)
     // Full throttle (Pos) cannot have low RPM (Neg)
-    csp.add_forbid_both("throttle_position", TernaryWeight::Pos,
-                        "engine_rpm", TernaryWeight::Neg);
+    csp.add_forbid_both(
+        "throttle_position",
+        TernaryWeight::Pos,
+        "engine_rpm",
+        TernaryWeight::Neg,
+    );
 
     println!("Variables:");
     println!("  throttle_position ∈ {{Neg (idle), Zero (half), Pos (full)}}");

@@ -22,7 +22,10 @@ pub enum Priority {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Check {
-    Range { start: f64, end: f64 },
+    Range {
+        start: f64,
+        end: f64,
+    },
     Whitelist(Vec<String>),
     Bitmask(u64),
     Thermal(f64),
@@ -32,7 +35,9 @@ pub enum Check {
     /// Binary constraint: variable `target` must have a different value from current
     NotEqual(String),
     /// Implication: current variable being Pos/Zero implies `target` must be Pos/Zero
-    Imply { target: String },
+    Imply {
+        target: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -183,10 +188,14 @@ fn parse_check(line: &str, line_num: usize) -> Result<Option<Check>, ParseError>
     if line.starts_with("range(") {
         let inner = extract_parens(line, "range", line_num)?;
         let nums = parse_two_numbers(&inner, line_num)?;
-        Ok(Some(Check::Range { start: nums.0, end: nums.1 }))
+        Ok(Some(Check::Range {
+            start: nums.0,
+            end: nums.1,
+        }))
     } else if line.starts_with("whitelist(") {
         let inner = extract_parens(line, "whitelist", line_num)?;
-        let values: Vec<String> = inner.split(',')
+        let values: Vec<String> = inner
+            .split(',')
             .map(|s| s.trim().trim_matches('"').to_string())
             .filter(|s| !s.is_empty())
             .collect();
@@ -215,9 +224,13 @@ fn parse_check(line: &str, line_num: usize) -> Result<Option<Check>, ParseError>
         let inner = extract_parens(line, "imply", line_num)?;
         let parts: Vec<&str> = inner.split(',').map(|s| s.trim()).collect();
         if parts.len() >= 2 {
-            Ok(Some(Check::Imply { target: parts[1].trim_matches('"').to_string() }))
+            Ok(Some(Check::Imply {
+                target: parts[1].trim_matches('"').to_string(),
+            }))
         } else {
-            Ok(Some(Check::Imply { target: inner.trim().trim_matches('"').to_string() }))
+            Ok(Some(Check::Imply {
+                target: inner.trim().trim_matches('"').to_string(),
+            }))
         }
     } else if line.starts_with('@') || line.is_empty() {
         Ok(None) // annotation or empty, skip
@@ -240,17 +253,25 @@ fn parse_number(s: &str, line_num: usize) -> Result<f64, ParseError> {
     if s.starts_with("0x") || s.starts_with("0X") {
         u64::from_str_radix(s.trim_start_matches("0x").trim_start_matches("0X"), 16)
             .map(|v| v as f64)
-            .map_err(|_| ParseError { line: line_num, message: format!("Invalid hex: {}", s) })
+            .map_err(|_| ParseError {
+                line: line_num,
+                message: format!("Invalid hex: {}", s),
+            })
     } else {
-        s.parse::<f64>()
-            .map_err(|_| ParseError { line: line_num, message: format!("Invalid number: {}", s) })
+        s.parse::<f64>().map_err(|_| ParseError {
+            line: line_num,
+            message: format!("Invalid number: {}", s),
+        })
     }
 }
 
 fn parse_two_numbers(s: &str, line_num: usize) -> Result<(f64, f64), ParseError> {
     let parts: Vec<&str> = s.split(',').collect();
     if parts.len() != 2 {
-        return Err(ParseError { line: line_num, message: format!("Expected two numbers, got: {}", s) });
+        return Err(ParseError {
+            line: line_num,
+            message: format!("Expected two numbers, got: {}", s),
+        });
     }
     let a = parse_number(parts[0], line_num)?;
     let b = parse_number(parts[1], line_num)?;
@@ -259,10 +280,13 @@ fn parse_two_numbers(s: &str, line_num: usize) -> Result<(f64, f64), ParseError>
 
 /// Extract only Constraint items from parse results.
 pub fn extract_constraints(items: &[GuardItem]) -> Vec<&Constraint> {
-    items.iter().filter_map(|item| match item {
-        GuardItem::Constraint(c) => Some(c),
-        _ => None,
-    }).collect()
+    items
+        .iter()
+        .filter_map(|item| match item {
+            GuardItem::Constraint(c) => Some(c),
+            _ => None,
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -294,7 +318,9 @@ mod tests {
         assert_eq!(constraints[0].name, "altitude");
         assert_eq!(constraints[0].priority, Priority::Hard);
         assert_eq!(constraints[0].checks.len(), 1);
-        assert!(matches!(&constraints[0].checks[0], Check::Range { start, end } if *start == 0.0 && *end == 15000.0));
+        assert!(
+            matches!(&constraints[0].checks[0], Check::Range { start, end } if *start == 0.0 && *end == 15000.0)
+        );
     }
 
     #[test]

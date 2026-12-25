@@ -9,9 +9,9 @@
 //! The solver takes a `CSP` definition and produces an `Assignment`,
 //! or returns `None` if no satisfying assignment exists.
 
-use std::collections::{HashMap, HashSet};
+use crate::parser::{Check, Constraint};
 use crate::types::*;
-use crate::parser::{Constraint, Check};
+use std::collections::{HashMap, HashSet};
 
 /// Solve a CSP using full backtracking search with heuristics.
 ///
@@ -29,12 +29,7 @@ pub fn solve_csp(csp: &CSP) -> Option<Assignment> {
 
     // Phase 2: Backtracking search with MRV and forward checking
     let mut assignment = Assignment::new();
-    let (_conflict_set, result) = backtrack(
-        csp,
-        &mut current_domains,
-        &mut assignment,
-        0,
-    );
+    let (_conflict_set, result) = backtrack(csp, &mut current_domains, &mut assignment, 0);
 
     if result {
         Some(assignment)
@@ -140,7 +135,12 @@ fn check_consistency_pair(
 ) -> bool {
     for c in &csp.constraints {
         match c {
-            CSPConstraint::Imply { var1, val1, var2, val2 } => {
+            CSPConstraint::Imply {
+                var1,
+                val1,
+                var2,
+                val2,
+            } => {
                 // If var1 == xi and val1 == vi, then var2 must equal val2
                 if var1 == xi && *val1 == vi {
                     if var2 == xj && *val2 != vj {
@@ -154,7 +154,12 @@ fn check_consistency_pair(
                     }
                 }
             }
-            CSPConstraint::ForbidBoth { var1, val1, var2, val2 } => {
+            CSPConstraint::ForbidBoth {
+                var1,
+                val1,
+                var2,
+                val2,
+            } => {
                 // Both assignments can't match the forbidden combination
                 if (var1 == xi && *val1 == vi && var2 == xj && *val2 == vj)
                     || (var1 == xj && *val1 == vj && var2 == xi && *val2 == vi)
@@ -178,7 +183,9 @@ fn backtrack(
     _depth: usize,
 ) -> (HashSet<String>, bool) {
     // Check if all variables are assigned
-    let unassigned: Vec<&str> = csp.variables.iter()
+    let unassigned: Vec<&str> = csp
+        .variables
+        .iter()
         .filter(|v| !assignment.values.contains_key(v.as_str()))
         .map(|v| v.as_str())
         .collect();
@@ -300,15 +307,18 @@ fn forward_check(
     // Find all constraints involving `var`
     for c in &csp.constraints {
         match c {
-            CSPConstraint::Imply { var1, val1, var2, val2 } => {
+            CSPConstraint::Imply {
+                var1,
+                val1,
+                var2,
+                val2,
+            } => {
                 // If var is var1 and assigned val1, then var2 must be val2
                 if var1 == var && *val1 == var_value {
                     if let Some(dom) = domains.get(var2) {
                         if !assignment.values.contains_key(var2.as_str()) {
-                            let new_dom: Vec<TernaryWeight> = dom.iter()
-                                .filter(|&&v| v == *val2)
-                                .copied()
-                                .collect();
+                            let new_dom: Vec<TernaryWeight> =
+                                dom.iter().filter(|&&v| v == *val2).copied().collect();
                             if new_dom.len() != dom.len() {
                                 saved.insert(var2.clone(), dom.clone());
                                 domains.insert(var2.clone(), new_dom);
@@ -320,10 +330,8 @@ fn forward_check(
                 if var2 == var && *val2 == var_value {
                     if let Some(dom) = domains.get(var1) {
                         if !assignment.values.contains_key(var1.as_str()) {
-                            let new_dom: Vec<TernaryWeight> = dom.iter()
-                                .filter(|&&v| v == *val1)
-                                .copied()
-                                .collect();
+                            let new_dom: Vec<TernaryWeight> =
+                                dom.iter().filter(|&&v| v == *val1).copied().collect();
                             if new_dom.len() != dom.len() {
                                 saved.insert(var1.clone(), dom.clone());
                                 domains.insert(var1.clone(), new_dom);
@@ -332,15 +340,18 @@ fn forward_check(
                     }
                 }
             }
-            CSPConstraint::ForbidBoth { var1, val1, var2, val2 } => {
+            CSPConstraint::ForbidBoth {
+                var1,
+                val1,
+                var2,
+                val2,
+            } => {
                 // If var is var1 and assigned val1, then var2 cannot be val2
                 if var1 == var && *val1 == var_value {
                     if let Some(dom) = domains.get(var2) {
                         if !assignment.values.contains_key(var2.as_str()) {
-                            let new_dom: Vec<TernaryWeight> = dom.iter()
-                                .filter(|&&v| v != *val2)
-                                .copied()
-                                .collect();
+                            let new_dom: Vec<TernaryWeight> =
+                                dom.iter().filter(|&&v| v != *val2).copied().collect();
                             if new_dom.len() != dom.len() {
                                 saved.insert(var2.clone(), dom.clone());
                                 domains.insert(var2.clone(), new_dom);
@@ -352,10 +363,8 @@ fn forward_check(
                 if var2 == var && *val2 == var_value {
                     if let Some(dom) = domains.get(var1) {
                         if !assignment.values.contains_key(var1.as_str()) {
-                            let new_dom: Vec<TernaryWeight> = dom.iter()
-                                .filter(|&&v| v != *val1)
-                                .copied()
-                                .collect();
+                            let new_dom: Vec<TernaryWeight> =
+                                dom.iter().filter(|&&v| v != *val1).copied().collect();
                             if new_dom.len() != dom.len() {
                                 saved.insert(var1.clone(), dom.clone());
                                 domains.insert(var1.clone(), new_dom);
@@ -374,7 +383,12 @@ fn forward_check(
 fn check_all_constraints(csp: &CSP, assignment: &Assignment) -> bool {
     for c in &csp.constraints {
         match c {
-            CSPConstraint::Imply { var1, val1, var2, val2 } => {
+            CSPConstraint::Imply {
+                var1,
+                val1,
+                var2,
+                val2,
+            } => {
                 let v1 = assignment.values.get(var1);
                 let v2 = assignment.values.get(var2);
                 if let Some(&a1) = v1 {
@@ -389,7 +403,12 @@ fn check_all_constraints(csp: &CSP, assignment: &Assignment) -> bool {
                     }
                 }
             }
-            CSPConstraint::ForbidBoth { var1, val1, var2, val2 } => {
+            CSPConstraint::ForbidBoth {
+                var1,
+                val1,
+                var2,
+                val2,
+            } => {
                 let v1 = assignment.values.get(var1);
                 let v2 = assignment.values.get(var2);
                 if let (Some(&a1), Some(&a2)) = (v1, v2) {
@@ -423,11 +442,10 @@ pub fn solve(constraints: &[Constraint]) -> Result<Assignment, String> {
             match check {
                 Check::Range { start, end } => {
                     // Create variable for this range constraint
-                    csp.add_variable(&format!("range_{}", c.name), vec![
-                        TernaryWeight::Neg,
-                        TernaryWeight::Zero,
-                        TernaryWeight::Pos,
-                    ]);
+                    csp.add_variable(
+                        &format!("range_{}", c.name),
+                        vec![TernaryWeight::Neg, TernaryWeight::Zero, TernaryWeight::Pos],
+                    );
                     // Map range to ternary domain
                     if *start <= 0.0 && *end >= 0.0 {
                         // Variable can be Neg, Zero, or Pos depending on range
@@ -453,11 +471,22 @@ mod tests {
     #[test]
     fn solve_basic_imply() {
         let mut csp = CSP::new();
-        csp.add_variable("throttle", vec![TernaryWeight::Neg, TernaryWeight::Zero, TernaryWeight::Pos]);
-        csp.add_variable("engine_rpm", vec![TernaryWeight::Neg, TernaryWeight::Zero, TernaryWeight::Pos]);
+        csp.add_variable(
+            "throttle",
+            vec![TernaryWeight::Neg, TernaryWeight::Zero, TernaryWeight::Pos],
+        );
+        csp.add_variable(
+            "engine_rpm",
+            vec![TernaryWeight::Neg, TernaryWeight::Zero, TernaryWeight::Pos],
+        );
 
         // Imply: throttle = Neg => engine_rpm = Neg
-        csp.add_imply("throttle", TernaryWeight::Neg, "engine_rpm", TernaryWeight::Neg);
+        csp.add_imply(
+            "throttle",
+            TernaryWeight::Neg,
+            "engine_rpm",
+            TernaryWeight::Neg,
+        );
 
         let result = solve_csp(&csp);
         assert!(result.is_some(), "CSP should be solvable");
@@ -480,8 +509,10 @@ mod tests {
         assert!(result.is_some(), "CSP should be solvable");
         let a = result.unwrap();
         // a and b can't both be Pos
-        assert!(!(a.values.get("a") == Some(&TernaryWeight::Pos)
-            && a.values.get("b") == Some(&TernaryWeight::Pos)));
+        assert!(
+            !(a.values.get("a") == Some(&TernaryWeight::Pos)
+                && a.values.get("b") == Some(&TernaryWeight::Pos))
+        );
     }
 
     #[test]
@@ -500,18 +531,31 @@ mod tests {
     #[test]
     fn solve_throttle_controller() {
         let mut csp = CSP::new();
-        csp.add_variable("throttle_position", vec![
-            TernaryWeight::Neg, TernaryWeight::Zero, TernaryWeight::Pos,
-        ]);
-        csp.add_variable("engine_rpm", vec![
-            TernaryWeight::Neg, TernaryWeight::Zero, TernaryWeight::Pos,
-        ]);
-        csp.add_variable("rudder_angle", vec![
-            TernaryWeight::Neg, TernaryWeight::Zero, TernaryWeight::Pos,
-        ]);
+        csp.add_variable(
+            "throttle_position",
+            vec![TernaryWeight::Neg, TernaryWeight::Zero, TernaryWeight::Pos],
+        );
+        csp.add_variable(
+            "engine_rpm",
+            vec![TernaryWeight::Neg, TernaryWeight::Zero, TernaryWeight::Pos],
+        );
+        csp.add_variable(
+            "rudder_angle",
+            vec![TernaryWeight::Neg, TernaryWeight::Zero, TernaryWeight::Pos],
+        );
 
-        csp.add_imply("throttle_position", TernaryWeight::Neg, "engine_rpm", TernaryWeight::Neg);
-        csp.add_forbid_both("throttle_position", TernaryWeight::Pos, "engine_rpm", TernaryWeight::Neg);
+        csp.add_imply(
+            "throttle_position",
+            TernaryWeight::Neg,
+            "engine_rpm",
+            TernaryWeight::Neg,
+        );
+        csp.add_forbid_both(
+            "throttle_position",
+            TernaryWeight::Pos,
+            "engine_rpm",
+            TernaryWeight::Neg,
+        );
 
         let result = solve_csp(&csp);
         assert!(result.is_some(), "Throttle CSP should be solvable");

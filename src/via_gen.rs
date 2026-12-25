@@ -21,9 +21,9 @@ pub fn generate_patterns(assignment: &Assignment) -> GDSIIOutput {
     for (i, (_, val)) in assignment.values.iter().enumerate() {
         let layer = ((i as u32) % 3) + 1; // Alternate layers 1-3
         let offset = match val {
-            TernaryWeight::Neg => -(VIA_SIZE as i64),     // left of center
-            TernaryWeight::Zero => 0,                      // centered
-            TernaryWeight::Pos => VIA_SIZE as i64,         // right of center
+            TernaryWeight::Neg => -(VIA_SIZE as i64), // left of center
+            TernaryWeight::Zero => 0,                 // centered
+            TernaryWeight::Pos => VIA_SIZE as i64,    // right of center
         };
 
         output.patterns.push(ViaPattern {
@@ -43,9 +43,16 @@ pub fn generate_patterns(assignment: &Assignment) -> GDSIIOutput {
     }
 
     // Add metadata
-    output.metadata.insert("via_size_nm".to_string(), VIA_SIZE.to_string());
-    output.metadata.insert("total_vias".to_string(), assignment.values.len().to_string());
-    output.metadata.insert("library".to_string(), "guard2mask_lib".to_string());
+    output
+        .metadata
+        .insert("via_size_nm".to_string(), VIA_SIZE.to_string());
+    output.metadata.insert(
+        "total_vias".to_string(),
+        assignment.values.len().to_string(),
+    );
+    output
+        .metadata
+        .insert("library".to_string(), "guard2mask_lib".to_string());
 
     output
 }
@@ -79,9 +86,16 @@ pub fn generate_patterns_with_size(assignment: &Assignment, via_size_nm: u64) ->
         }
     }
 
-    output.metadata.insert("via_size_nm".to_string(), via_size_nm.to_string());
-    output.metadata.insert("total_vias".to_string(), assignment.values.len().to_string());
-    output.metadata.insert("library".to_string(), "guard2mask_lib".to_string());
+    output
+        .metadata
+        .insert("via_size_nm".to_string(), via_size_nm.to_string());
+    output.metadata.insert(
+        "total_vias".to_string(),
+        assignment.values.len().to_string(),
+    );
+    output
+        .metadata
+        .insert("library".to_string(), "guard2mask_lib".to_string());
 
     output
 }
@@ -106,7 +120,9 @@ mod tests {
     #[test]
     fn generate_single_via() {
         let mut assign = Assignment::new();
-        assign.values.insert("throttle".to_string(), TernaryWeight::Zero);
+        assign
+            .values
+            .insert("throttle".to_string(), TernaryWeight::Zero);
         let result = generate_patterns(&assign);
         assert_eq!(result.patterns.len(), 1);
         let p = &result.patterns[0];
@@ -135,9 +151,15 @@ mod tests {
     #[test]
     fn generate_gdsii_binary() {
         let mut assign = Assignment::new();
-        assign.values.insert("throttle".to_string(), TernaryWeight::Neg);
-        assign.values.insert("engine_rpm".to_string(), TernaryWeight::Zero);
-        assign.values.insert("rudder".to_string(), TernaryWeight::Pos);
+        assign
+            .values
+            .insert("throttle".to_string(), TernaryWeight::Neg);
+        assign
+            .values
+            .insert("engine_rpm".to_string(), TernaryWeight::Zero);
+        assign
+            .values
+            .insert("rudder".to_string(), TernaryWeight::Pos);
         let patterns = generate_patterns(&assign);
         let binary = generate_gdsii(&patterns);
         assert!(binary.len() > 100, "GDSII binary too short");

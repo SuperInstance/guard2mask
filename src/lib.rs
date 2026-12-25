@@ -34,14 +34,14 @@
 //! // write_gdsii_file("output.gds", &gdsii);
 //! ```
 
-pub mod types;
+pub mod compiler;
 pub mod parser;
 pub mod solver;
+pub mod types;
 pub mod via_gen;
-pub mod compiler;
 
-pub use types::*;
+pub use compiler::*;
 pub use parser::*;
 pub use solver::*;
+pub use types::*;
 pub use via_gen::*;
-pub use compiler::*;

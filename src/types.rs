@@ -27,7 +27,9 @@ pub struct Assignment {
 }
 
 impl Assignment {
-    pub fn new() -> Self { Self::default() }
+    pub fn new() -> Self {
+        Self::default()
+    }
 }
 
 /// Via pattern for GDSII output
@@ -48,7 +50,9 @@ pub struct GDSIIOutput {
 }
 
 impl GDSIIOutput {
-    pub fn new() -> Self { Self::default() }
+    pub fn new() -> Self {
+        Self::default()
+    }
 }
 
 // ============================================================
@@ -118,7 +122,13 @@ impl CSP {
     }
 
     /// Add a forbid-both constraint: forbid var1 == val1 AND var2 == val2 simultaneously
-    pub fn add_forbid_both(&mut self, var1: &str, val1: TernaryWeight, var2: &str, val2: TernaryWeight) {
+    pub fn add_forbid_both(
+        &mut self,
+        var1: &str,
+        val1: TernaryWeight,
+        var2: &str,
+        val2: TernaryWeight,
+    ) {
         self.constraints.push(CSPConstraint::ForbidBoth {
             var1: var1.to_string(),
             val1,
@@ -210,14 +220,34 @@ pub fn generate_gdsii(output: &GDSIIOutput) -> Vec<u8> {
     let mut buf = Vec::new();
 
     // Library header
-    write_record(&mut buf, GDSIIRecord::Header as u16, GDSIIDataType::Int2 as u16, &[0, 0x03, 0x00, 0x00]);
-    write_record(&mut buf, GDSIIRecord::BgnLib as u16, GDSIIDataType::NoData as u16, &[0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]); // bgnlib: 1980-01-01 00:00:00 mod/acc time
-    write_record(&mut buf, GDSIIRecord::LibName as u16, GDSIIDataType::String as u16, b"guard2mask_lib\0");
+    write_record(
+        &mut buf,
+        GDSIIRecord::Header as u16,
+        GDSIIDataType::Int2 as u16,
+        &[0, 0x03, 0x00, 0x00],
+    );
+    write_record(
+        &mut buf,
+        GDSIIRecord::BgnLib as u16,
+        GDSIIDataType::NoData as u16,
+        &[0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00],
+    ); // bgnlib: 1980-01-01 00:00:00 mod/acc time
+    write_record(
+        &mut buf,
+        GDSIIRecord::LibName as u16,
+        GDSIIDataType::String as u16,
+        b"guard2mask_lib\0",
+    );
     // Units: 1e-6 meters per DB unit, 1e-9 meters per user unit
     let mut units_data = Vec::new();
     write_real8(&mut units_data, 1e-6); // database units per meter
     write_real8(&mut units_data, 1e-9); // user units per meter
-    write_record(&mut buf, GDSIIRecord::Units as u16, GDSIIDataType::Real8 as u16, &units_data);
+    write_record(
+        &mut buf,
+        GDSIIRecord::Units as u16,
+        GDSIIDataType::Real8 as u16,
+        &units_data,
+    );
 
     // Group vias by unique patterns for SREF
     let mut layer_map: HashMap<u32, Vec<&ViaPattern>> = HashMap::new();
@@ -229,42 +259,108 @@ pub fn generate_gdsii(output: &GDSIIOutput) -> Vec<u8> {
     for (layer, patterns) in &layer_map {
         // Structure: LAYER_<N>
         let str_name = format!("VIA_LAYER_{}", layer);
-        write_record(&mut buf, GDSIIRecord::BgnStr as u16, GDSIIDataType::NoData as u16, &[0x00; 8]);
-        write_record(&mut buf, GDSIIRecord::StrName as u16, GDSIIDataType::String as u16, str_name.as_bytes());
+        write_record(
+            &mut buf,
+            GDSIIRecord::BgnStr as u16,
+            GDSIIDataType::NoData as u16,
+            &[0x00; 8],
+        );
+        write_record(
+            &mut buf,
+            GDSIIRecord::StrName as u16,
+            GDSIIDataType::String as u16,
+            str_name.as_bytes(),
+        );
 
         for p in patterns {
-            write_boundary_box(&mut buf, *layer as i16, 0, p.x as i32 / 2, p.y as i32 / 2, p.width as u32, p.height as u32);
+            write_boundary_box(
+                &mut buf,
+                *layer as i16,
+                0,
+                p.x as i32 / 2,
+                p.y as i32 / 2,
+                p.width as u32,
+                p.height as u32,
+            );
         }
 
-        write_record(&mut buf, GDSIIRecord::EndStr as u16, GDSIIDataType::NoData as u16, &[]);
+        write_record(
+            &mut buf,
+            GDSIIRecord::EndStr as u16,
+            GDSIIDataType::NoData as u16,
+            &[],
+        );
     }
 
     // Top-level structure placing all layer structures
-    write_record(&mut buf, GDSIIRecord::BgnStr as u16, GDSIIDataType::NoData as u16, &[0x00; 8]);
-    write_record(&mut buf, GDSIIRecord::StrName as u16, GDSIIDataType::String as u16, b"TOP\0");
+    write_record(
+        &mut buf,
+        GDSIIRecord::BgnStr as u16,
+        GDSIIDataType::NoData as u16,
+        &[0x00; 8],
+    );
+    write_record(
+        &mut buf,
+        GDSIIRecord::StrName as u16,
+        GDSIIDataType::String as u16,
+        b"TOP\0",
+    );
 
     for layer in layer_map.keys() {
         let str_name = format!("VIA_LAYER_{}", layer);
         write_sref(&mut buf, &str_name, 0, 0);
     }
 
-    write_record(&mut buf, GDSIIRecord::EndStr as u16, GDSIIDataType::NoData as u16, &[]);
+    write_record(
+        &mut buf,
+        GDSIIRecord::EndStr as u16,
+        GDSIIDataType::NoData as u16,
+        &[],
+    );
 
     // End library
-    write_record(&mut buf, GDSIIRecord::EndLib as u16, GDSIIDataType::NoData as u16, &[]);
+    write_record(
+        &mut buf,
+        GDSIIRecord::EndLib as u16,
+        GDSIIDataType::NoData as u16,
+        &[],
+    );
 
     buf
 }
 
 /// Write a GDSII boundary box
-fn write_boundary_box(buf: &mut Vec<u8>, layer: i16, datatype: i16, x: i32, y: i32, width: u32, height: u32) {
-    write_record(buf, GDSIIRecord::Boundary as u16, GDSIIDataType::NoData as u16, &[]);
+fn write_boundary_box(
+    buf: &mut Vec<u8>,
+    layer: i16,
+    datatype: i16,
+    x: i32,
+    y: i32,
+    width: u32,
+    height: u32,
+) {
+    write_record(
+        buf,
+        GDSIIRecord::Boundary as u16,
+        GDSIIDataType::NoData as u16,
+        &[],
+    );
     let mut layer_data = Vec::new();
     write_int2(&mut layer_data, layer);
-    write_record(buf, GDSIIRecord::Layer as u16, GDSIIDataType::Int2 as u16, &layer_data);
+    write_record(
+        buf,
+        GDSIIRecord::Layer as u16,
+        GDSIIDataType::Int2 as u16,
+        &layer_data,
+    );
     let mut dt_data = Vec::new();
     write_int2(&mut dt_data, datatype);
-    write_record(buf, GDSIIRecord::DataType as u16, GDSIIDataType::Int2 as u16, &dt_data);
+    write_record(
+        buf,
+        GDSIIRecord::DataType as u16,
+        GDSIIDataType::Int2 as u16,
+        &dt_data,
+    );
     // XY data: 5 points (closed rectangle), each 4 bytes x and 4 bytes y
     let w = width as i32;
     let h = height as i32;
@@ -280,19 +376,49 @@ fn write_boundary_box(buf: &mut Vec<u8>, layer: i16, datatype: i16, x: i32, y: i
     write_int4(&mut xy_data, y + h);
     write_int4(&mut xy_data, x);
     write_int4(&mut xy_data, y);
-    write_record(buf, GDSIIRecord::XY as u16, GDSIIDataType::Int4 as u16, &xy_data);
-    write_record(buf, GDSIIRecord::EndEl as u16, GDSIIDataType::NoData as u16, &[]);
+    write_record(
+        buf,
+        GDSIIRecord::XY as u16,
+        GDSIIDataType::Int4 as u16,
+        &xy_data,
+    );
+    write_record(
+        buf,
+        GDSIIRecord::EndEl as u16,
+        GDSIIDataType::NoData as u16,
+        &[],
+    );
 }
 
 /// Write a GDSII structure reference (SREF)
 fn write_sref(buf: &mut Vec<u8>, strname: &str, x: i32, y: i32) {
-    write_record(buf, GDSIIRecord::SRef as u16, GDSIIDataType::NoData as u16, &[]);
-    write_record(buf, GDSIIRecord::StrName as u16, GDSIIDataType::String as u16, strname.as_bytes());
+    write_record(
+        buf,
+        GDSIIRecord::SRef as u16,
+        GDSIIDataType::NoData as u16,
+        &[],
+    );
+    write_record(
+        buf,
+        GDSIIRecord::StrName as u16,
+        GDSIIDataType::String as u16,
+        strname.as_bytes(),
+    );
     let mut xy_data = Vec::new();
     write_int4(&mut xy_data, x);
     write_int4(&mut xy_data, y);
-    write_record(buf, GDSIIRecord::XY as u16, GDSIIDataType::Int4 as u16, &xy_data);
-    write_record(buf, GDSIIRecord::EndEl as u16, GDSIIDataType::NoData as u16, &[]);
+    write_record(
+        buf,
+        GDSIIRecord::XY as u16,
+        GDSIIDataType::Int4 as u16,
+        &xy_data,
+    );
+    write_record(
+        buf,
+        GDSIIRecord::EndEl as u16,
+        GDSIIDataType::NoData as u16,
+        &[],
+    );
 }
 
 /// Write GDSII binary to file
@@ -329,7 +455,11 @@ mod tests {
         let output = GDSIIOutput::new();
         let data = generate_gdsii(&output);
         // Should have header, bgnlib, libname, units, bgnstr, endstr, endlib at minimum
-        assert!(data.len() > 40, "GDSII data too short: {} bytes", data.len());
+        assert!(
+            data.len() > 40,
+            "GDSII data too short: {} bytes",
+            data.len()
+        );
         // First 2 bytes should be the length of header record (4 + 4 = 8)
         assert_eq!(data[0..2], [0x00, 0x08], "Header record length wrong");
     }
@@ -338,13 +468,25 @@ mod tests {
     fn gdsii_with_vias() {
         let mut output = GDSIIOutput::new();
         output.patterns.push(ViaPattern {
-            x: 0, y: 0, layer: 1, width: 500, height: 500,
+            x: 0,
+            y: 0,
+            layer: 1,
+            width: 500,
+            height: 500,
         });
         output.patterns.push(ViaPattern {
-            x: 1000, y: 1000, layer: 2, width: 500, height: 500,
+            x: 1000,
+            y: 1000,
+            layer: 2,
+            width: 500,
+            height: 500,
         });
         let data = generate_gdsii(&output);
-        assert!(data.len() > 100, "GDSII data too short: {} bytes", data.len());
+        assert!(
+            data.len() > 100,
+            "GDSII data too short: {} bytes",
+            data.len()
+        );
         // Should contain layer structures
         let ascii = String::from_utf8_lossy(&data);
         assert!(ascii.contains("VIA_LAYER_1"), "Missing VIA_LAYER_1");

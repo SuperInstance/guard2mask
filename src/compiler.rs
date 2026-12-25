@@ -7,7 +7,7 @@
 //! - thermal(budget) → PUSH budget, CMP_GE, ASSERT
 //! - sparsity(count) → PUSH count, CMP_GE, ASSERT
 
-use crate::parser::{Check, Priority, GuardItem, extract_constraints};
+use crate::parser::{extract_constraints, Check, GuardItem, Priority};
 
 /// FLUX opcodes used by the compiler
 mod op {
@@ -91,11 +91,15 @@ fn compile_check(check: &Check, bc: &mut Vec<u8>) {
             let _pass_offset = values.len() * 3 + 3; // each EQ+PUSH+JNZ = 3, plus PUSH 0 + ASSERT + NOP
             for (i, val) in values.iter().enumerate() {
                 let val_bytes = val.as_bytes();
-                let val_byte = if val_bytes.len() == 1 { val_bytes[0] } else { (i + 1) as u8 };
+                let val_byte = if val_bytes.len() == 1 {
+                    val_bytes[0]
+                } else {
+                    (i + 1) as u8
+                };
                 bc.push(op::PUSH);
                 bc.push(val_byte);
                 bc.push(op::EQ); // compare stack top with pushed value
-                // If EQ returned 1, we matched — skip to pass
+                                 // If EQ returned 1, we matched — skip to pass
                 let _current_len = bc.len();
                 let jump_target = bc.len() + 2 + (values.len() - i - 1) * 3 + 3;
                 bc.push(op::JNZ);
@@ -163,7 +167,11 @@ mod tests {
         assert_eq!(result.constraint_count, 1);
         assert_eq!(result.hard_count, 1);
         // Should contain BITMASK_RANGE with lo=0, hi=150
-        let range_pos = result.bytecode.iter().position(|&b| b == op::BITMASK_RANGE).unwrap();
+        let range_pos = result
+            .bytecode
+            .iter()
+            .position(|&b| b == op::BITMASK_RANGE)
+            .unwrap();
         assert_eq!(result.bytecode[range_pos + 1], 0); // lo
         assert_eq!(result.bytecode[range_pos + 2], 150); // hi
         assert!(result.bytecode.contains(&op::ASSERT));
@@ -175,7 +183,11 @@ mod tests {
         let items = parse_guard(src).unwrap();
         let result = compile(&items);
         // Should contain CHECK_DOMAIN with mask=63
-        let cd_pos = result.bytecode.iter().position(|&b| b == op::CHECK_DOMAIN).unwrap();
+        let cd_pos = result
+            .bytecode
+            .iter()
+            .position(|&b| b == op::CHECK_DOMAIN)
+            .unwrap();
         assert_eq!(result.bytecode[cd_pos + 1], 63);
         assert!(result.bytecode.contains(&op::PUSH));
         assert!(result.bytecode.contains(&op::ASSERT));
@@ -208,5 +220,3 @@ mod tests {
         assert!(result.bytecode.contains(&op::ASSERT));
     }
 }
-
-
