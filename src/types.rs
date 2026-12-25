@@ -1,6 +1,6 @@
 //! Core types for GUARD DSL, CSP solver, and mask compilation.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 /// Ternary weight values: -1, 0, +1
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -27,7 +27,9 @@ pub struct Assignment {
 }
 
 impl Assignment {
-    pub fn new() -> Self { Self::default() }
+    pub fn new() -> Self {
+        Self::default()
+    }
 }
 
 /// Via pattern for GDSII output
@@ -48,7 +50,9 @@ pub struct GDSIIOutput {
 }
 
 impl GDSIIOutput {
-    pub fn new() -> Self { Self::default() }
+    pub fn new() -> Self {
+        Self::default()
+    }
 }
 
 // ============================================================
@@ -92,6 +96,12 @@ pub struct CSP {
     pub constraints: Vec<CSPConstraint>,
 }
 
+impl Default for CSP {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl CSP {
     pub fn new() -> Self {
         CSP {
@@ -118,7 +128,13 @@ impl CSP {
     }
 
     /// Add a forbid-both constraint: forbid var1 == val1 AND var2 == val2 simultaneously
-    pub fn add_forbid_both(&mut self, var1: &str, val1: TernaryWeight, var2: &str, val2: TernaryWeight) {
+    pub fn add_forbid_both(
+        &mut self,
+        var1: &str,
+        val1: TernaryWeight,
+        var2: &str,
+        val2: TernaryWeight,
+    ) {
         self.constraints.push(CSPConstraint::ForbidBoth {
             var1: var1.to_string(),
             val1,
@@ -132,167 +148,167 @@ impl CSP {
 // GDSII Binary Writer
 // ============================================================
 
-/// GDSII record data types
-#[repr(u16)]
-enum GDSIIDataType {
-    NoData = 0,
-    BitArray = 1,
-    Int2 = 2,
-    Int4 = 3,
-    Real4 = 4,
-    Real8 = 5,
-    String = 6,
-}
+// Each constant is the record type byte followed by the data type byte.
+const HEADER: u16 = 0x0002;
+const BGNLIB: u16 = 0x0102;
+const LIBNAME: u16 = 0x0206;
+const UNITS: u16 = 0x0305;
+const ENDLIB: u16 = 0x0400;
+const BGNSTR: u16 = 0x0502;
+const STRNAME: u16 = 0x0606;
+const ENDSTR: u16 = 0x0700;
+const BOUNDARY: u16 = 0x0800;
+const SREF: u16 = 0x0A00;
+const LAYER: u16 = 0x0D02;
+const DATATYPE: u16 = 0x0E02;
+const XY: u16 = 0x1003;
+const ENDEL: u16 = 0x1100;
+const SNAME: u16 = 0x1206;
 
-/// GDSII record types
-#[repr(u16)]
-enum GDSIIRecord {
-    Header = 0x0002,
-    BgnLib = 0x0102,
-    LibName = 0x0206,
-    Units = 0x0305,
-    EndLib = 0x0400,
-    BgnStr = 0x0502,
-    StrName = 0x0606,
-    EndStr = 0x0700,
-    Boundary = 0x0800,
-    Path = 0x0900,
-    SRef = 0x0A00,
-    ARef = 0x0B00,
-    Text = 0x0C00,
-    Layer = 0x0D02,
-    DataType = 0x0E02,
-    Width = 0x0F03,
-    XY = 0x1003,
-    EndEl = 0x1100,
-    ColRow = 0x1302,
-    BgnExt = 0x1402,
-    EndExt = 0x1500,
-}
+/// Modification and access time written to the file: 1970-01-01 00:00:00.
+/// It is fixed so that the same patterns always give the same bytes.
+const TIMESTAMP: [i16; 12] = [1970, 1, 1, 0, 0, 0, 1970, 1, 1, 0, 0, 0];
 
-/// Write a GDSII record to a byte buffer
-fn write_record(buf: &mut Vec<u8>, rectype: u16, _data_type: u16, data: &[u8]) {
+/// Write one record. `data` must already have an even length.
+fn write_record(buf: &mut Vec<u8>, kind: u16, data: &[u8]) {
+    debug_assert!(data.len() & 1 == 0);
     let total_len = (4 + data.len()) as u16;
     buf.extend_from_slice(&total_len.to_be_bytes());
-    buf.extend_from_slice(&rectype.to_be_bytes());
+    buf.extend_from_slice(&kind.to_be_bytes());
     buf.extend_from_slice(data);
-    // Pad to even boundary
-    if data.len() % 2 != 0 {
-        buf.push(0);
+}
+
+fn write_int2(buf: &mut Vec<u8>, kind: u16, values: &[i16]) {
+    let data: Vec<u8> = values.iter().flat_map(|v| v.to_be_bytes()).collect();
+    write_record(buf, kind, &data);
+}
+
+fn write_xy(buf: &mut Vec<u8>, values: &[i32]) {
+    let data: Vec<u8> = values.iter().flat_map(|v| v.to_be_bytes()).collect();
+    write_record(buf, XY, &data);
+}
+
+/// Write an ASCII string, padded with one null to an even length.
+fn write_string(buf: &mut Vec<u8>, kind: u16, s: &str) {
+    let mut data = s.as_bytes().to_vec();
+    if data.len() & 1 == 1 {
+        data.push(0);
     }
+    write_record(buf, kind, &data);
 }
 
-/// Write a 2-byte signed integer
-fn write_int2(buf: &mut Vec<u8>, val: i16) {
-    buf.extend_from_slice(&val.to_be_bytes());
-}
-
-/// Write a 4-byte signed integer
-fn write_int4(buf: &mut Vec<u8>, val: i32) {
-    buf.extend_from_slice(&val.to_be_bytes());
-}
-
-/// Write an 8-byte IEEE double (as GDSII real8)
-fn write_real8(buf: &mut Vec<u8>, val: f64) {
-    buf.extend_from_slice(&val.to_be_bytes());
-}
-
-/// Write an ASCII string, padded to even length with nulls
-fn write_string(buf: &mut Vec<u8>, s: &str) {
-    buf.extend_from_slice(s.as_bytes());
-    if s.len() % 2 != 0 {
-        buf.push(0);
+/// Encode a GDSII 8-byte real: a sign bit, a 7-bit excess-64 exponent of 16,
+/// and a 56-bit fraction. This is not IEEE 754. The conversion is exact.
+///
+/// Returns `None` for infinities, NaN and magnitudes of 16^63 or more.
+/// Magnitudes too small for the format become zero.
+fn real8(val: f64) -> Option<[u8; 8]> {
+    if !val.is_finite() {
+        return None;
     }
+    let bits = val.to_bits();
+    let ieee_exp = ((bits >> 52) & 0x7ff) as i32;
+    if ieee_exp == 0 {
+        // Zero and subnormals are below the smallest GDSII real.
+        return Some([0; 8]);
+    }
+    let significand = (bits & ((1 << 52) - 1)) | (1 << 52);
+    // val = significand * 2^power = (significand << shift) * 2^-56 * 16^exp
+    let power = ieee_exp - 1023 - 52;
+    let shift = (power + 56).rem_euclid(4);
+    let exp = (power - shift + 56) / 4 + 64;
+    if exp > 127 {
+        return None;
+    }
+    if exp < 0 {
+        return Some([0; 8]);
+    }
+    let mut out = (significand << shift).to_be_bytes();
+    out[0] = ((bits >> 63) as u8) << 7 | exp as u8;
+    Some(out)
 }
 
-/// Generate binary GDSII from via patterns
+/// The five points of a closed rectangle, or why the pattern cannot be stored.
+fn rectangle(p: &ViaPattern) -> Result<(i16, [i32; 10]), String> {
+    let layer = i16::try_from(p.layer).map_err(|_| format!("layer {} is above 32767", p.layer))?;
+    if p.width == 0 || p.height == 0 {
+        return Err(format!("empty via: {}x{}", p.width, p.height));
+    }
+    let edge = |start: i64, size: u64| -> Option<(i32, i32)> {
+        let end = start.checked_add(i64::try_from(size).ok()?)?;
+        Some((i32::try_from(start).ok()?, i32::try_from(end).ok()?))
+    };
+    let (Some((x0, x1)), Some((y0, y1))) = (edge(p.x, p.width), edge(p.y, p.height)) else {
+        return Err(format!(
+            "via at ({}, {}) of size {}x{} does not fit 32-bit coordinates",
+            p.x, p.y, p.width, p.height
+        ));
+    };
+    Ok((layer, [x0, y0, x1, y0, x1, y1, x0, y1, x0, y0]))
+}
+
+/// Generate binary GDSII from via patterns.
+///
+/// One database unit is 1 nm and one user unit is 1 um.
+///
+/// # Panics
+///
+/// If a pattern cannot be stored in GDSII. See [`try_generate_gdsii`].
 pub fn generate_gdsii(output: &GDSIIOutput) -> Vec<u8> {
-    let mut buf = Vec::new();
+    match try_generate_gdsii(output) {
+        Ok(data) => data,
+        Err(e) => panic!("cannot write GDSII: {e}"),
+    }
+}
 
-    // Library header
-    write_record(&mut buf, GDSIIRecord::Header as u16, GDSIIDataType::Int2 as u16, &[0, 0x03, 0x00, 0x00]);
-    write_record(&mut buf, GDSIIRecord::BgnLib as u16, GDSIIDataType::NoData as u16, &[0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]); // bgnlib: 1980-01-01 00:00:00 mod/acc time
-    write_record(&mut buf, GDSIIRecord::LibName as u16, GDSIIDataType::String as u16, b"guard2mask_lib\0");
-    // Units: 1e-6 meters per DB unit, 1e-9 meters per user unit
-    let mut units_data = Vec::new();
-    write_real8(&mut units_data, 1e-6); // database units per meter
-    write_real8(&mut units_data, 1e-9); // user units per meter
-    write_record(&mut buf, GDSIIRecord::Units as u16, GDSIIDataType::Real8 as u16, &units_data);
-
-    // Group vias by unique patterns for SREF
-    let mut layer_map: HashMap<u32, Vec<&ViaPattern>> = HashMap::new();
+/// Like [`generate_gdsii`], but returns an error for a pattern with a zero
+/// size, a layer above 32767 or a corner outside the 32-bit range.
+pub fn try_generate_gdsii(output: &GDSIIOutput) -> Result<Vec<u8>, String> {
+    // Sorted by layer, so the file does not depend on hash order.
+    let mut layers: BTreeMap<i16, Vec<[i32; 10]>> = BTreeMap::new();
     for p in &output.patterns {
-        layer_map.entry(p.layer).or_default().push(p);
+        let (layer, xy) = rectangle(p)?;
+        layers.entry(layer).or_default().push(xy);
     }
 
-    // For each layer, create a structure with the boundary boxes
-    for (layer, patterns) in &layer_map {
-        // Structure: LAYER_<N>
-        let str_name = format!("VIA_LAYER_{}", layer);
-        write_record(&mut buf, GDSIIRecord::BgnStr as u16, GDSIIDataType::NoData as u16, &[0x00; 8]);
-        write_record(&mut buf, GDSIIRecord::StrName as u16, GDSIIDataType::String as u16, str_name.as_bytes());
+    let mut buf = Vec::new();
+    write_int2(&mut buf, HEADER, &[600]);
+    write_int2(&mut buf, BGNLIB, &TIMESTAMP);
+    write_string(&mut buf, LIBNAME, "guard2mask_lib");
+    // The size of a database unit in user units, then in meters.
+    let mut units = Vec::new();
+    for value in [1e-3, 1e-9] {
+        units.extend_from_slice(&real8(value).expect("unit is in range"));
+    }
+    write_record(&mut buf, UNITS, &units);
 
-        for p in patterns {
-            write_boundary_box(&mut buf, *layer as i16, 0, p.x as i32 / 2, p.y as i32 / 2, p.width as u32, p.height as u32);
+    // One structure for each layer
+    for (layer, rectangles) in &layers {
+        write_int2(&mut buf, BGNSTR, &TIMESTAMP);
+        write_string(&mut buf, STRNAME, &format!("VIA_LAYER_{layer}"));
+        for xy in rectangles {
+            write_record(&mut buf, BOUNDARY, &[]);
+            write_int2(&mut buf, LAYER, &[*layer]);
+            write_int2(&mut buf, DATATYPE, &[0]);
+            write_xy(&mut buf, xy);
+            write_record(&mut buf, ENDEL, &[]);
         }
-
-        write_record(&mut buf, GDSIIRecord::EndStr as u16, GDSIIDataType::NoData as u16, &[]);
+        write_record(&mut buf, ENDSTR, &[]);
     }
 
     // Top-level structure placing all layer structures
-    write_record(&mut buf, GDSIIRecord::BgnStr as u16, GDSIIDataType::NoData as u16, &[0x00; 8]);
-    write_record(&mut buf, GDSIIRecord::StrName as u16, GDSIIDataType::String as u16, b"TOP\0");
-
-    for layer in layer_map.keys() {
-        let str_name = format!("VIA_LAYER_{}", layer);
-        write_sref(&mut buf, &str_name, 0, 0);
+    write_int2(&mut buf, BGNSTR, &TIMESTAMP);
+    write_string(&mut buf, STRNAME, "TOP");
+    for layer in layers.keys() {
+        write_record(&mut buf, SREF, &[]);
+        write_string(&mut buf, SNAME, &format!("VIA_LAYER_{layer}"));
+        write_xy(&mut buf, &[0, 0]);
+        write_record(&mut buf, ENDEL, &[]);
     }
+    write_record(&mut buf, ENDSTR, &[]);
+    write_record(&mut buf, ENDLIB, &[]);
 
-    write_record(&mut buf, GDSIIRecord::EndStr as u16, GDSIIDataType::NoData as u16, &[]);
-
-    // End library
-    write_record(&mut buf, GDSIIRecord::EndLib as u16, GDSIIDataType::NoData as u16, &[]);
-
-    buf
-}
-
-/// Write a GDSII boundary box
-fn write_boundary_box(buf: &mut Vec<u8>, layer: i16, datatype: i16, x: i32, y: i32, width: u32, height: u32) {
-    write_record(buf, GDSIIRecord::Boundary as u16, GDSIIDataType::NoData as u16, &[]);
-    let mut layer_data = Vec::new();
-    write_int2(&mut layer_data, layer);
-    write_record(buf, GDSIIRecord::Layer as u16, GDSIIDataType::Int2 as u16, &layer_data);
-    let mut dt_data = Vec::new();
-    write_int2(&mut dt_data, datatype);
-    write_record(buf, GDSIIRecord::DataType as u16, GDSIIDataType::Int2 as u16, &dt_data);
-    // XY data: 5 points (closed rectangle), each 4 bytes x and 4 bytes y
-    let w = width as i32;
-    let h = height as i32;
-    let mut xy_data = Vec::with_capacity(5 * 8);
-    // Bottom-left, bottom-right, top-right, top-left, back to bottom-left
-    write_int4(&mut xy_data, x);
-    write_int4(&mut xy_data, y);
-    write_int4(&mut xy_data, x + w);
-    write_int4(&mut xy_data, y);
-    write_int4(&mut xy_data, x + w);
-    write_int4(&mut xy_data, y + h);
-    write_int4(&mut xy_data, x);
-    write_int4(&mut xy_data, y + h);
-    write_int4(&mut xy_data, x);
-    write_int4(&mut xy_data, y);
-    write_record(buf, GDSIIRecord::XY as u16, GDSIIDataType::Int4 as u16, &xy_data);
-    write_record(buf, GDSIIRecord::EndEl as u16, GDSIIDataType::NoData as u16, &[]);
-}
-
-/// Write a GDSII structure reference (SREF)
-fn write_sref(buf: &mut Vec<u8>, strname: &str, x: i32, y: i32) {
-    write_record(buf, GDSIIRecord::SRef as u16, GDSIIDataType::NoData as u16, &[]);
-    write_record(buf, GDSIIRecord::StrName as u16, GDSIIDataType::String as u16, strname.as_bytes());
-    let mut xy_data = Vec::new();
-    write_int4(&mut xy_data, x);
-    write_int4(&mut xy_data, y);
-    write_record(buf, GDSIIRecord::XY as u16, GDSIIDataType::Int4 as u16, &xy_data);
-    write_record(buf, GDSIIRecord::EndEl as u16, GDSIIDataType::NoData as u16, &[]);
+    Ok(buf)
 }
 
 /// Write GDSII binary to file
@@ -313,7 +329,8 @@ pub fn format_gdsii_summary(output: &GDSIIOutput) -> String {
     }
     if !output.metadata.is_empty() {
         s.push_str("Metadata:\n");
-        for (k, v) in &output.metadata {
+        let sorted: BTreeMap<_, _> = output.metadata.iter().collect();
+        for (k, v) in sorted {
             s.push_str(&format!("  {}: {}\n", k, v));
         }
     }
@@ -324,27 +341,165 @@ pub fn format_gdsii_summary(output: &GDSIIOutput) -> String {
 mod tests {
     use super::*;
 
+    /// Decoder written from the format description, apart from `real8`.
+    fn decode(b: [u8; 8]) -> f64 {
+        let mut fraction = 0.0;
+        for (i, byte) in b[1..].iter().enumerate() {
+            fraction += f64::from(*byte) * 256f64.powi(-(i as i32) - 1);
+        }
+        let sign = if b[0] >= 0x80 { -1.0 } else { 1.0 };
+        sign * fraction * 16f64.powi(i32::from(b[0] % 0x80) - 64)
+    }
+
+    fn round_trip(v: f64) {
+        let b = real8(v).unwrap_or_else(|| panic!("{v} rejected"));
+        assert_eq!(decode(b).to_bits(), v.to_bits(), "{v} -> {b:02x?}");
+        assert!(b[1] >= 0x10, "{v} is not normalized: {b:02x?}");
+    }
+
+    #[test]
+    fn real8_known_values() {
+        for (value, bytes) in [
+            (0.0, 0x0000_0000_0000_0000_u64),
+            (1.0, 0x4110_0000_0000_0000),
+            (-1.0, 0xC110_0000_0000_0000),
+            (2.0, 0x4120_0000_0000_0000),
+            (0.5, 0x4080_0000_0000_0000),
+            (16.0, 0x4210_0000_0000_0000),
+            (-118.625, 0xC276_A000_0000_0000),
+            (1e-3, 0x3E41_8937_4BC6_A7F0),
+            (1e-9, 0x3944_B82F_A09B_5A54),
+        ] {
+            assert_eq!(real8(value), Some(bytes.to_be_bytes()), "{value}");
+        }
+    }
+
+    #[test]
+    fn real8_round_trips_many_values() {
+        for e in -255..=251 {
+            for m in [1.0, 1.25, 1.999_999_999_999_999_8] {
+                round_trip(m * 2f64.powi(e));
+                round_trip(-m * 2f64.powi(e));
+            }
+        }
+        for e in -76..=75 {
+            round_trip(10f64.powi(e));
+        }
+        for i in 1..=10_000 {
+            round_trip(f64::from(i));
+            round_trip(1.0 / f64::from(i));
+        }
+        let mut bits: u64 = 0x0123_4567_89ab_cdef;
+        let mut tried = 0;
+        while tried < 100_000 {
+            bits = bits.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
+            // Keep the binary exponent inside the GDSII range.
+            let exp = 1023 - 250 + (bits >> 40) % 500;
+            round_trip(f64::from_bits((bits & 0x800f_ffff_ffff_ffff) | (exp << 52)));
+            tried += 1;
+        }
+    }
+
+    #[test]
+    fn real8_range_limits() {
+        for v in [
+            f64::INFINITY,
+            f64::NEG_INFINITY,
+            f64::NAN,
+            16f64.powi(63),
+            1e80,
+        ] {
+            assert_eq!(real8(v), None, "{v}");
+        }
+        round_trip(16f64.powi(62) * 15.0);
+        round_trip(16f64.powi(-65));
+        assert_eq!(real8(16f64.powi(-66)), Some([0; 8]));
+        assert_eq!(real8(f64::MIN_POSITIVE / 2.0), Some([0; 8]));
+    }
+
+    #[test]
+    fn gdsii_rejects_what_it_cannot_store() {
+        let good = ViaPattern {
+            x: 0,
+            y: 0,
+            layer: 1,
+            width: 500,
+            height: 500,
+        };
+        let bad = [
+            ViaPattern {
+                layer: 32_768,
+                ..good.clone()
+            },
+            ViaPattern {
+                width: 0,
+                ..good.clone()
+            },
+            ViaPattern {
+                height: 0,
+                ..good.clone()
+            },
+            ViaPattern {
+                x: i64::from(i32::MAX) - 499,
+                ..good.clone()
+            },
+            ViaPattern {
+                y: i64::from(i32::MIN) - 1,
+                ..good.clone()
+            },
+            ViaPattern {
+                x: i64::MAX,
+                ..good.clone()
+            },
+            ViaPattern {
+                width: u64::MAX,
+                ..good.clone()
+            },
+        ];
+        for p in bad {
+            let mut out = GDSIIOutput::new();
+            out.patterns.push(p.clone());
+            assert!(try_generate_gdsii(&out).is_err(), "{p:?}");
+        }
+    }
+
     #[test]
     fn gdsii_empty_library() {
         let output = GDSIIOutput::new();
         let data = generate_gdsii(&output);
         // Should have header, bgnlib, libname, units, bgnstr, endstr, endlib at minimum
-        assert!(data.len() > 40, "GDSII data too short: {} bytes", data.len());
-        // First 2 bytes should be the length of header record (4 + 4 = 8)
-        assert_eq!(data[0..2], [0x00, 0x08], "Header record length wrong");
+        assert!(
+            data.len() > 40,
+            "GDSII data too short: {} bytes",
+            data.len()
+        );
+        // HEADER holds one 2-byte version number, so its length is 4 + 2 = 6
+        assert_eq!(data[0..2], [0x00, 0x06], "Header record length wrong");
     }
 
     #[test]
     fn gdsii_with_vias() {
         let mut output = GDSIIOutput::new();
         output.patterns.push(ViaPattern {
-            x: 0, y: 0, layer: 1, width: 500, height: 500,
+            x: 0,
+            y: 0,
+            layer: 1,
+            width: 500,
+            height: 500,
         });
         output.patterns.push(ViaPattern {
-            x: 1000, y: 1000, layer: 2, width: 500, height: 500,
+            x: 1000,
+            y: 1000,
+            layer: 2,
+            width: 500,
+            height: 500,
         });
         let data = generate_gdsii(&output);
-        assert!(data.len() > 100, "GDSII data too short: {} bytes", data.len());
+        assert!(
+            data.len() > 100,
+            "GDSII data too short: {} bytes",
+            data.len()
+        );
         // Should contain layer structures
         let ascii = String::from_utf8_lossy(&data);
         assert!(ascii.contains("VIA_LAYER_1"), "Missing VIA_LAYER_1");

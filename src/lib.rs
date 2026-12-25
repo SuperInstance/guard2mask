@@ -34,14 +34,19 @@
 //! // write_gdsii_file("output.gds", &gdsii);
 //! ```
 
-pub mod types;
+pub mod compiler;
 pub mod parser;
 pub mod solver;
-pub mod via_gen;
-pub mod compiler;
+// Compile and run the README example as a doc test.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct ReadmeDoctests;
 
-pub use types::*;
+pub mod types;
+pub mod via_gen;
+
+pub use compiler::*;
 pub use parser::*;
 pub use solver::*;
+pub use types::*;
 pub use via_gen::*;
-pub use compiler::*;

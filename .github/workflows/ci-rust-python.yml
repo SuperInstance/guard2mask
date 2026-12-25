@@ -16,13 +16,23 @@ jobs:
       with:
         components: clippy, rustfmt
     - name: Check formatting
-      run: cargo fmt --check || true
+      run: cargo fmt --check
     - name: Build
       run: cargo build --verbose
     - name: Clippy
-      run: cargo clippy -- -D warnings || true
+      run: cargo clippy --all-targets -- -D warnings
     - name: Run tests
-      run: cargo test --verbose || true
+      run: cargo test --verbose
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - name: Read the GDSII output with gdstk
+      run: |
+        pip install gdstk
+        mkdir -p "$RUNNER_TEMP/gds"
+        cargo run --example write_gdsii -- "$RUNNER_TEMP/gds"
+        python tests/check_gdstk.py "$RUNNER_TEMP/gds"
 
   python:
     runs-on: ubuntu-latest
