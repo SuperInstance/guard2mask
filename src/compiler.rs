@@ -12,10 +12,7 @@ use crate::parser::{extract_constraints, Check, GuardItem, Priority};
 /// FLUX opcodes used by the compiler
 mod op {
     pub const PUSH: u8 = 0x00;
-    pub const AND: u8 = 0x09;
     pub const EQ: u8 = 0x0F;
-    pub const OR: u8 = 0x0A;
-    pub const JZ: u8 = 0x16;
     pub const JNZ: u8 = 0x17;
     pub const HALT: u8 = 0x1A;
     pub const ASSERT: u8 = 0x1B;

@@ -232,10 +232,8 @@ fn parse_check(line: &str, line_num: usize) -> Result<Option<Check>, ParseError>
                 target: inner.trim().trim_matches('"').to_string(),
             }))
         }
-    } else if line.starts_with('@') || line.is_empty() {
-        Ok(None) // annotation or empty, skip
     } else {
-        Ok(None) // unknown check, skip gracefully
+        Ok(None) // annotation, empty or unknown check: skipped
     }
 }
 

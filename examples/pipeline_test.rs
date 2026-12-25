@@ -6,8 +6,6 @@
 //! 3. Execute on flux-vm
 //! 4. Verify constraint enforcement
 
-use std::process::Command;
-
 fn main() {
     println!("=== FLUX Pipeline Integration Test ===\n");
 
@@ -55,7 +53,7 @@ fn main() {
     println!("\n=== All pipeline tests passed ===");
 }
 
-fn test_pipeline(name: &str, guard_src: &str) {
+fn test_pipeline(name: &str, _guard_src: &str) {
     // Step 1: Parse GUARD
     print!("  [1] Parse GUARD... ");
     // We'd call guard2mask::parse_guard here
