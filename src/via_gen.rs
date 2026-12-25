@@ -1,74 +1,35 @@
 //! Via pattern generator for GDSII output.
 //!
-//! Generates proper GDSII binary format with:
-//! - Boundary box records (BOX) for each via
-//! - Cell references (SREF) for repeated via patterns
-//! - Library header/footer (LIBDIR, UNITS, ENDLIB)
-//! - 500nm × 500nm vias on layers 1-3
+//! Lays out one square for each assigned variable: 500nm × 500nm by default,
+//! on layers 1-3. The result is a picture of the assignment, not a circuit.
 
 use crate::types::*;
+use std::collections::BTreeMap;
 
 /// Default via size in database units (500nm at 1nm/DBU = 500 DBU)
 const VIA_SIZE: u64 = 500;
 
 /// Generate via patterns from a CSP assignment.
-/// Maps each variable assignment to a via on a specific layer.
+/// Each variable becomes one square via. Variables are taken in name order,
+/// which fixes the layer and position of each one.
 pub fn generate_patterns(assignment: &Assignment) -> GDSIIOutput {
-    let mut output = GDSIIOutput::new();
-    let mut x: i64 = 0;
-    let mut y: i64 = 0;
-
-    for (i, (_, val)) in assignment.values.iter().enumerate() {
-        let layer = ((i as u32) % 3) + 1; // Alternate layers 1-3
-        let offset = match val {
-            TernaryWeight::Neg => -(VIA_SIZE as i64), // left of center
-            TernaryWeight::Zero => 0,                 // centered
-            TernaryWeight::Pos => VIA_SIZE as i64,    // right of center
-        };
-
-        output.patterns.push(ViaPattern {
-            x: x + offset,
-            y,
-            layer,
-            width: VIA_SIZE,
-            height: VIA_SIZE,
-        });
-
-        // Move to next column, wrap after 10 vias
-        y += VIA_SIZE as i64 * 2;
-        if y > VIA_SIZE as i64 * 20 {
-            y = 0;
-            x += VIA_SIZE as i64 * 6; // horizontal spacing between columns
-        }
-    }
-
-    // Add metadata
-    output
-        .metadata
-        .insert("via_size_nm".to_string(), VIA_SIZE.to_string());
-    output.metadata.insert(
-        "total_vias".to_string(),
-        assignment.values.len().to_string(),
-    );
-    output
-        .metadata
-        .insert("library".to_string(), "guard2mask_lib".to_string());
-
-    output
+    generate_patterns_with_size(assignment, VIA_SIZE)
 }
 
 /// Generate via patterns with custom via size
 pub fn generate_patterns_with_size(assignment: &Assignment, via_size_nm: u64) -> GDSIIOutput {
     let mut output = GDSIIOutput::new();
+    let size = via_size_nm as i64;
     let mut x: i64 = 0;
     let mut y: i64 = 0;
 
-    for (i, (_, val)) in assignment.values.iter().enumerate() {
-        let layer = ((i as u32) % 3) + 1;
+    let sorted: BTreeMap<_, _> = assignment.values.iter().collect();
+    for (i, val) in sorted.values().enumerate() {
+        let layer = ((i as u32) % 3) + 1; // Alternate layers 1-3
         let offset = match val {
-            TernaryWeight::Neg => -(via_size_nm as i64),
-            TernaryWeight::Zero => 0,
-            TernaryWeight::Pos => via_size_nm as i64,
+            TernaryWeight::Neg => -size, // left of center
+            TernaryWeight::Zero => 0,    // centered
+            TernaryWeight::Pos => size,  // right of center
         };
 
         output.patterns.push(ViaPattern {
@@ -79,13 +40,15 @@ pub fn generate_patterns_with_size(assignment: &Assignment, via_size_nm: u64) ->
             height: via_size_nm,
         });
 
-        y += via_size_nm as i64 * 2;
-        if y > via_size_nm as i64 * 20 {
+        // Move up, and start a new column after 11 vias
+        y += size * 2;
+        if y > size * 20 {
             y = 0;
-            x += via_size_nm as i64 * 6;
+            x += size * 6; // horizontal spacing between columns
         }
     }
 
+    // Add metadata
     output
         .metadata
         .insert("via_size_nm".to_string(), via_size_nm.to_string());
@@ -103,7 +66,8 @@ pub fn generate_patterns_with_size(assignment: &Assignment, via_size_nm: u64) ->
 /// Generate a GDSII binary file from a solved assignment
 pub fn generate_gdsii_file(assignment: &Assignment, path: &str) -> std::io::Result<()> {
     let patterns = generate_patterns(assignment);
-    let gdsii = generate_gdsii(&patterns);
+    let gdsii = try_generate_gdsii(&patterns)
+        .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidInput, e))?;
     write_gdsii_file(path, &gdsii)
 }
 
