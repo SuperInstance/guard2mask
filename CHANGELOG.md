@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.5] - 2026-12-25
+
+### Documentation
+
+- README: install instructions, the latest version, and a version history.
+
 ## 0.1.4 — 2026-12-24
 
 GDSII output was corrupt. Files from earlier versions should be written again.
