@@ -37,6 +37,11 @@
 pub mod compiler;
 pub mod parser;
 pub mod solver;
+// Compile and run the README example as a doc test.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct ReadmeDoctests;
+
 pub mod types;
 pub mod via_gen;
 
