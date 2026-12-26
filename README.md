@@ -4,35 +4,20 @@
 
 ## Install
 
-```sh
-cargo add guard2mask
+```bash
+cargo add guard2mask@0.1.6
 ```
-
-or in Cargo.toml:
-
-```toml
-[dependencies]
-guard2mask = "0.1.5"
-```
-
-Latest release: **0.1.5** — [docs.rs](https://docs.rs/guard2mask) · [source](https://github.com/SuperInstance/guard2mask) · [CHANGELOG](CHANGELOG.md)
 
 ## Version history
 
 | Version | Released | What changed |
 |---|---|---|
-| 0.1.5 | 2026-12-25 | Released 2026-12-25. |
-| 0.1.4 | 2026-12-25 | GDSII output was corrupt. Files from earlier versions should be written again. Record lengths count the padding byte, so no record has an od |
-| 0.1.3 | 2026-05-04 | GUARD parser rewrite: cleaner tokenizer, better error spans Conflict resolution for overlapping mask regions |
-| 0.1.2 | 2026-05-03 | Bug fixes in polygon boolean operations |
-| 0.1.1 | 2026-05-03 | Added boundary constraint support |
-| 0.1.0 | 2026-05-03 | Initial release: GUARD DSL to GDSII mask compiler |
-
-
-Translates human-readable safety constraints (GUARD DSL) into FLUX bytecode, and writes solved CSPs as GDSII via patterns for FLUX-LUCID hardware.
-
-The GDSII layout is one square for each variable. It is a picture of the answer, not a circuit.
-
+| 0.1.6 | 2026-12-25 | Licence: MIT, everywhere and only MIT. Visitor-facing README. |
+| 0.1.4 | 2026-12-25 | See the changelog. |
+| 0.1.3 | 2026-05-04 | See the changelog. |
+| 0.1.2 | 2026-05-03 | See the changelog. |
+| 0.1.1 | 2026-05-03 | See the changelog. |
+| 0.1.0 | 2026-05-03 | See the changelog. |
 ## GUARD DSL Example
 
 ```guard
@@ -95,3 +80,5 @@ python tests/check_gdstk.py /tmp   # needs: pip install gdstk
 ## License
 
 MIT OR Apache-2.0
+
+**Latest release:** [0.1.6](https://docs.rs/guard2mask/0.1.6) · [source](https://github.com/SuperInstance/guard2mask) · [changelog](https://github.com/SuperInstance/guard2mask/blob/main/CHANGELOG.md)

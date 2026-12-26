@@ -1,3 +1,8 @@
+## 0.1.6
+
+- Licence: MIT, everywhere and only MIT.
+- Visitor-facing README: install, latest release, version history.
+
 # Changelog
 
 ## [0.1.5] - 2026-12-25
